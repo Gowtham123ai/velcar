@@ -3,7 +3,7 @@ import { db } from '../firebase';
 import { collection, query, getDocs, getDoc, addDoc, updateDoc, deleteDoc, doc, orderBy } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import type { Car, Coupon } from '../types';
-import { LayoutDashboard, Car as CarIcon, Calendar, Users, Settings, Plus, Edit, Trash2, TrendingUp, DollarSign, Activity, LifeBuoy, Ticket, Check, X, Bell, CheckCircle2 } from 'lucide-react';
+import { LayoutDashboard, Car as CarIcon, Calendar, Users, Settings, Plus, Edit, Trash2, TrendingUp, DollarSign, Activity, LifeBuoy, Ticket, Check, X, Bell, CheckCircle2, Loader2, Star } from 'lucide-react';
 import { Bar, Doughnut, Line } from 'react-chartjs-2';
 import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend, ArcElement, PointElement, LineElement } from 'chart.js';
 
@@ -57,7 +57,7 @@ export default function AdminDashboard() {
             <Route path="/bookings" element={<BookingManagement />} />
             <Route path="/coupons" element={<CouponManagement />} />
             <Route path="/emergency" element={<EmergencyManagement />} />
-            <Route path="/customers" element={<div className="bg-white p-10 rounded-[2.5rem] border border-gray-100 shadow-sm text-center text-gray-400">Customer management coming soon</div>} />
+            <Route path="/customers" element={<CustomerManagement />} />
           </Routes>
         </div>
       </div>
@@ -544,6 +544,106 @@ function EmergencyManagement() {
             </div>
           ))
         )}
+      </div>
+    </div>
+  );
+}
+
+function CustomerManagement() {
+  const [customers, setCustomers] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchCustomers();
+  }, []);
+
+  const fetchCustomers = async () => {
+    try {
+      const snap = await getDocs(collection(db, 'users'));
+      setCustomers(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    } catch (error) {
+      console.error("Error fetching customers:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const toggleSubscription = async (id: string, currentPlan: string) => {
+    const newPlan = currentPlan === 'Premium' ? 'Free Plan' : 'Premium';
+    await updateDoc(doc(db, 'users', id), { subscriptionPlan: newPlan });
+    fetchCustomers();
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center p-20">
+        <Loader2 className="h-10 w-10 animate-spin text-indigo-600" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-8">
+      <h2 className="text-2xl font-black text-gray-900 tracking-tight flex items-center space-x-3">
+        <Users className="h-6 w-6 text-indigo-600" />
+        <span>Customer Management</span>
+      </h2>
+
+      <div className="bg-white rounded-[2rem] border border-gray-100 shadow-sm overflow-hidden">
+        <table className="w-full text-left">
+          <thead className="bg-gray-50 border-b border-gray-100">
+            <tr>
+              <th className="px-8 py-4 text-xs font-black text-gray-400 uppercase tracking-widest">Customer</th>
+              <th className="px-8 py-4 text-xs font-black text-gray-400 uppercase tracking-widest">Loyalty Points</th>
+              <th className="px-8 py-4 text-xs font-black text-gray-400 uppercase tracking-widest">Status</th>
+              <th className="px-8 py-4 text-xs font-black text-gray-400 uppercase tracking-widest">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {customers.length === 0 ? (
+              <tr>
+                <td colSpan={4} className="px-8 py-10 text-center text-gray-400 font-bold">No customers found</td>
+              </tr>
+            ) : (
+              customers.map(customer => (
+                <tr key={customer.id} className="hover:bg-gray-50/50 transition-colors">
+                  <td className="px-8 py-6">
+                    <div className="flex items-center space-x-4">
+                      <div className="w-10 h-10 bg-indigo-50 rounded-full flex items-center justify-center text-indigo-600 font-black">
+                        {(customer.displayName || customer.email)?.[0]?.toUpperCase()}
+                      </div>
+                      <div>
+                        <p className="font-bold text-gray-900">{customer.displayName || 'Anonymous'}</p>
+                        <p className="text-xs text-gray-400 font-medium">{customer.email}</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-8 py-6 text-sm font-bold text-gray-700">
+                    <div className="flex items-center space-x-1">
+                      <Star className="h-3.5 w-3.5 text-amber-500 fill-current" />
+                      <span>{customer.loyaltyPoints || 0} Points</span>
+                    </div>
+                  </td>
+                  <td className="px-8 py-6">
+                    <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${
+                      customer.subscriptionPlan === 'Premium' ? 'bg-emerald-50 text-emerald-600' : 'bg-gray-50 text-gray-400'
+                    }`}>
+                      {customer.subscriptionPlan || 'Free Member'}
+                    </span>
+                  </td>
+                  <td className="px-8 py-6">
+                    <button 
+                      onClick={() => toggleSubscription(customer.id, customer.subscriptionPlan)}
+                      className="text-xs font-bold text-indigo-600 hover:text-indigo-700 underline underline-offset-4"
+                    >
+                      {customer.subscriptionPlan === 'Premium' ? 'Downgrade' : 'Make Premium'}
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
       </div>
     </div>
   );

@@ -13,6 +13,7 @@ import Compare from './pages/Compare';
 import UserDashboard from './pages/UserDashboard';
 import Subscriptions from './pages/Subscriptions';
 import { UserProfile } from './types';
+import CarBot from './components/CarBot';
 
 function AdminRedirect() {
   window.location.href = 'http://localhost:3001';
@@ -82,6 +83,7 @@ export default function App() {
         <footer className="bg-white border-t border-gray-100 py-8 text-center text-gray-500 text-sm">
           &copy; {new Date().getFullYear()} Vel cars Car Rental. All rights reserved.
         </footer>
+        <CarBot />
       </div>
     </Router>
   );

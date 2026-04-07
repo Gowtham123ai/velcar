@@ -4,6 +4,7 @@ import path from "path";
 import Razorpay from "razorpay";
 import dotenv from "dotenv";
 import nodemailer from "nodemailer";
+import { GoogleGenAI } from "@google/genai";
 
 dotenv.config();
 
@@ -98,6 +99,39 @@ async function startServer() {
     // In a real app, you would verify the signature here
     // For now, we'll assume it's valid if we received the data
     res.json({ status: "success" });
+  });
+
+  // Gemini AI Chat Route
+  app.post("/api/chat", async (req, res) => {
+    const { message, history } = req.body;
+    const apiKey = process.env.GEMINI_API_KEY;
+
+    if (!apiKey || apiKey === "MY_GEMINI_API_KEY") {
+      return res.status(500).json({ error: "Gemini API key is not configured" });
+    }
+
+    try {
+      const genAI = new GoogleGenAI({ apiKey });
+      const result = await genAI.models.generateContent({
+        model: "gemini-1.5-flash",
+        contents: [
+          ...(history || []).map((h: any) => ({
+            role: h.role,
+            parts: h.parts
+          })),
+          { role: 'user', parts: [{ text: message }] }
+        ],
+        config: {
+          systemInstruction: "You are 'CarBot', a helpful AI assistant for Vel Cars, a premium car rental service. Your goal is to help users find the perfect car, explain rental terms, and assist with any questions about the service. Keep your responses concise, friendly, and professional. Mention that we offer premium cars and excellent customer support."
+        }
+      });
+
+      const text = result.text;
+      res.json({ text });
+    } catch (error: any) {
+      console.error("Gemini AI Error:", error);
+      res.status(500).json({ error: error.message || "Failed to get AI response" });
+    }
   });
 
   // Vite middleware for development

@@ -216,8 +216,7 @@ function MyBookings() {
       if (!user) return;
       const q = query(
         collection(db, 'bookings'),
-        where('userId', '==', user.uid),
-        orderBy('createdAt', 'desc')
+        where('userId', '==', user.uid)
       );
       const snap = await getDocs(q);
       const bookingsData = await Promise.all(snap.docs.map(async (d) => {
@@ -230,6 +229,12 @@ function MyBookings() {
           car: carSnap.exists() ? { id: carSnap.id, ...carSnap.data() } as Car : undefined
         };
       }));
+      // Sort manually to avoid index requirement
+      bookingsData.sort((a, b) => {
+        const dateA = a.createdAt?.toDate?.() || a.createdAt || 0;
+        const dateB = b.createdAt?.toDate?.() || b.createdAt || 0;
+        return dateB - dateA;
+      });
       setBookings(bookingsData);
       setLoading(false);
     };
@@ -403,15 +408,19 @@ function PaymentHistory() {
       if (!user) return;
       const q = query(
         collection(db, 'payments'),
-        where('userId', '==', user.uid),
-        orderBy('timestamp', 'desc')
+        where('userId', '==', user.uid)
       );
       const snap = await getDocs(q);
-      const paymentsData = snap.docs.map(d => ({
-        id: d.id,
-        ...d.data(),
-        timestamp: d.data().timestamp?.toDate() || new Date()
-      } as Payment));
+      const paymentsData = snap.docs.map(d => {
+        const data = d.data();
+        return {
+          id: d.id,
+          ...data,
+          timestamp: data.timestamp?.toDate?.() || data.timestamp || new Date()
+        } as Payment;
+      });
+      // Sort manually
+      paymentsData.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
       setPayments(paymentsData);
       setLoading(false);
     };

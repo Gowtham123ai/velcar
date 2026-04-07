@@ -250,6 +250,71 @@ export default function CarDetails() {
     }
   };
 
+  const handlePayAtPickup = async () => {
+    if (!user) {
+      navigate('/login');
+      return;
+    }
+
+    if (!bookingRange.start || !bookingRange.end || !car) return;
+
+    setIsBooking(true);
+    try {
+      const bookingData = {
+        userId: user.uid,
+        carId: car.id,
+        startDate: bookingRange.start,
+        endDate: bookingRange.end,
+        totalPrice: totalPrice,
+        status: 'pending',
+        paymentStatus: 'pay_at_pickup',
+        createdAt: serverTimestamp(),
+        pointsRedeemed: pointsToRedeem,
+        couponUsed: appliedCoupon?.code || null
+      };
+
+      const bookingRef = await addDoc(collection(db, 'bookings'), bookingData);
+
+      // Send Confirmation Email
+      try {
+        await fetch('/api/email/confirm-booking', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: user.email,
+            bookingDetails: {
+              carName: car.name,
+              bookingId: bookingRef.id,
+              startDate: format(bookingRange.start!, 'MMM d, yyyy'),
+              endDate: format(bookingRange.end!, 'MMM d, yyyy'),
+              totalPrice: totalPrice,
+              paymentId: 'PAY_AT_PICKUP'
+            }
+          }),
+        });
+      } catch (emailError) {
+        console.error("Failed to send confirmation email:", emailError);
+      }
+
+      // Record Transaction
+      await addDoc(collection(db, 'payments'), {
+        userId: user.uid,
+        amount: totalPrice,
+        method: 'Cash/Card at Pickup',
+        status: 'pending',
+        timestamp: serverTimestamp(),
+        description: `Booking for ${car.name} (Pay at Pickup)`
+      });
+
+      navigate('/dashboard/bookings');
+    } catch (error) {
+      console.error("Booking Error:", error);
+      alert("Something went wrong with the booking. Please try again.");
+    } finally {
+      setIsBooking(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
@@ -449,18 +514,33 @@ export default function CarDetails() {
                   <span className="text-2xl font-black text-indigo-600">₹{totalPrice}</span>
                 </div>
 
-                <button
-                  onClick={handleBooking}
-                  disabled={isBooking || car.status !== 'available'}
-                  className="w-full bg-indigo-600 text-white py-4 rounded-2xl font-bold text-lg hover:bg-indigo-700 transition-all shadow-lg flex items-center justify-center space-x-2 disabled:opacity-70"
-                >
-                  {isBooking ? <Loader2 className="h-6 w-6 animate-spin" /> : (
-                    <>
-                      <CreditCard className="h-5 w-5" />
-                      <span>Book Now</span>
-                    </>
-                  )}
-                </button>
+                <div className="grid grid-cols-1 gap-3">
+                  <button
+                    onClick={handleBooking}
+                    disabled={isBooking || car.status !== 'available'}
+                    className="w-full bg-indigo-600 text-white py-4 rounded-2xl font-bold text-lg hover:bg-indigo-700 transition-all shadow-lg flex items-center justify-center space-x-2 disabled:opacity-70"
+                  >
+                    {isBooking ? <Loader2 className="h-6 w-6 animate-spin" /> : (
+                      <>
+                        <CreditCard className="h-5 w-5" />
+                        <span>Book with Razorpay</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    onClick={handlePayAtPickup}
+                    disabled={isBooking || car.status !== 'available'}
+                    className="w-full bg-white text-indigo-600 border-2 border-indigo-600 py-4 rounded-2xl font-bold text-lg hover:bg-indigo-50 transition-all flex items-center justify-center space-x-2 disabled:opacity-70"
+                  >
+                    {isBooking ? <Loader2 className="h-6 w-6 animate-spin" /> : (
+                      <>
+                        <MapPin className="h-5 w-5" />
+                        <span>Pay at Pickup</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             ) : (
               <div className="text-center py-6 text-gray-400 font-medium">
